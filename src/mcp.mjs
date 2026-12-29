@@ -64,7 +64,7 @@ const TOOLS = [
   },
   {
     name: 'birch_publish_insights',
-    description: 'Publish AI-generated project direction insights (verdict, narrative summary, risks, suggested next moves) shown in the Birch Direction & Goal tab.',
+    description: 'Publish AI-generated project direction insights (verdict, narrative summary, risks, suggested next moves, optional 2-sentence branchSummaries, and optional story chapters) shown in the Birch dashboard.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -73,6 +73,8 @@ const TOOLS = [
         summary: { type: 'string', description: 'Concise paragraph describing where the project is heading.' },
         risks: { type: 'array', items: { type: 'string' }, description: 'Key architectural or scope risks.' },
         suggestions: { type: 'array', items: { type: 'string' }, description: 'Recommended next steps.' },
+        branchSummaries: { type: 'object', description: 'Optional map of branch name to a crisp 2-sentence summary of what is being developed on that branch.' },
+        story: { type: 'object', description: 'Optional custom story object ({ title, subtitle, chapters }) overriding the auto-generated Story Mode.' },
       },
       required: ['verdict', 'summary'],
     },
@@ -101,6 +103,21 @@ function digest(model) {
     branch: model.meta.branch,
     head: model.meta.head?.slice(0, 7) || null,
     summary: model.summary,
+    branches: (model.branches || []).map((b) => ({
+      name: b.name,
+      status: b.status,
+      ahead: b.ahead,
+      behind: b.behind,
+      summary: b.summary,
+      commits: b.stats.commits,
+      flagged: b.stats.flagged,
+      areas: b.areas,
+    })),
+    story: model.story ? {
+      title: model.story.title,
+      subtitle: model.story.subtitle,
+      chapters: model.story.chapters.map((ch) => ({ number: ch.number, kind: ch.kind, title: ch.title, narrative: ch.narrative })),
+    } : null,
     health: {
       score: model.health.score,
       mood: model.health.mood,
@@ -182,6 +199,8 @@ async function handleToolCall(name, args = {}) {
       summary: String(args.summary || ''),
       risks: Array.isArray(args.risks) ? args.risks.map(String) : [],
       suggestions: Array.isArray(args.suggestions) ? args.suggestions.map(String) : [],
+      branchSummaries: args.branchSummaries && typeof args.branchSummaries === 'object' ? args.branchSummaries : undefined,
+      story: args.story && typeof args.story === 'object' ? args.story : undefined,
     });
     if (activeServer && activeServer.repo === info.root) activeServer.refresh();
     return { ok: true, path: file, headSha: doc.headSha?.slice(0, 7) || null, generatedAt: doc.generatedAt };

@@ -8,6 +8,8 @@ import { assessRisk } from './analyze/risk.mjs';
 import { computeHotspots } from './analyze/hotspots.mjs';
 import { computeHealth, sentimentOf } from './analyze/health.mjs';
 import { computeThemes, computeGoalAlignment } from './analyze/direction.mjs';
+import { analyzeBranches } from './analyze/branches.mjs';
+import { buildStory } from './analyze/story.mjs';
 import { layoutGraph } from './graph.mjs';
 
 export { repoInfo } from './git.mjs';
@@ -64,6 +66,24 @@ export function analyzeRepo(repoPath, { limit = 400, range = null } = {}) {
   const direction = computeThemes(commits, refs);
   const goalAlignment = computeGoalAlignment(commits, goal, config);
   if (goalAlignment) for (const c of commits) c.goal = goalAlignment.perCommit[c.sha] || null;
+  const branches = analyzeBranches({
+    root: info.root,
+    refs,
+    commits,
+    defaultBranch: info.defaultBranch,
+    headBranch: info.branch,
+    insights,
+  });
+  const story = buildStory({
+    repo: info.name,
+    defaultBranch: info.defaultBranch,
+    commits,
+    refs,
+    branches,
+    health,
+    goal: goalAlignment || (goal ? { goal } : null),
+    insights,
+  });
 
   const nonMerge = commits.filter((c) => !c.isMerge);
   const flagged = nonMerge.filter((c) => c.risk.flags.some((f) => f.severity === 'high'));
@@ -87,11 +107,15 @@ export function analyzeRepo(repoPath, { limit = 400, range = null } = {}) {
       merges: commits.length - nonMerge.length,
       agentCommits: nonMerge.filter((c) => c.isAgent).length,
       humanCommits: nonMerge.filter((c) => !c.isAgent).length,
+      branchCount: branches.length,
+      activeBranches: branches.filter((b) => b.status === 'active').length,
       flaggedCommits: flagged.length,
       newDependencies: nonMerge.flatMap((c) => c.risk.deps.added.map((d) => ({ ...d, sha: c.sha }))),
       avgQuality: nonMerge.length ? Math.round(nonMerge.reduce((s, c) => s + c.quality.score, 0) / nonMerge.length) : null,
     },
     refs,
+    branches,
+    story,
     commits,
     graph,
     health,

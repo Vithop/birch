@@ -35,42 +35,23 @@ export function buildSnapshotHtml(model) {
 export function buildCompactWidgetHtml(model) {
   const s = model.summary;
   const h = model.health;
-  const recent = model.commits.filter((c) => !c.isMerge).slice(0, 6);
-  const topAreas = model.hotspots.areas.slice(0, 4);
-  const maxChurn = Math.max(1, ...topAreas.map((a) => a.churn));
+  const branches = (model.branches || []).slice(0, 3);
   const drift = model.goal?.drift != null ? Math.round(model.goal.drift * 100) : null;
   const toneVar = (score) => (score >= 75 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--error)');
 
-  const rowsHtml = recent.map((c) => {
-    const flags = c.risk.flags.filter((f) => f.severity === 'high').length;
-    const badgeColor = c.isAgent ? 'var(--chart-2)' : 'var(--chart-1)';
+  const branchesHtml = branches.map((b) => {
+    const badgeColor = b.status === 'active' ? 'var(--warning)' : b.status === 'merged' ? 'var(--success)' : 'var(--primary)';
+    const rel = b.isDefault ? 'base' : b.status === 'merged' ? 'merged' : `+${b.ahead}/−${b.behind}`;
     return `
-      <div class="flex items-center justify-between gap-2 py-1.5 border-b border-[var(--card-border)] last:border-b-0 text-xs min-w-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2 h-2 rounded-full shrink-0" style="background:${badgeColor}" title="${c.isAgent ? 'Agent' : 'Human'}"></span>
-          <span class="font-mono text-[var(--muted-foreground)] shrink-0">${esc(c.short)}</span>
-          <span class="truncate text-[var(--foreground)] font-medium">${esc(c.subject)}</span>
-          ${flags ? `<span class="px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0" style="background:color-mix(in srgb,var(--error) 16%,transparent);color:var(--error)">⚑ ${flags}</span>` : ''}
+      <div class="py-2 border-b border-[var(--card-border)] last:border-b-0 space-y-1 min-w-0">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-mono font-semibold text-[var(--foreground)] truncate">${esc(b.name)}</span>
+            <span class="px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0" style="background:color-mix(in srgb,${badgeColor} 16%,transparent);color:${badgeColor}">${esc(b.status)}</span>
+          </div>
+          <span class="font-mono text-[var(--muted-foreground)] shrink-0 tabular-nums">${esc(rel)} · ${b.stats.commits}c</span>
         </div>
-        <div class="flex items-center gap-2 shrink-0 font-mono tabular-nums text-[var(--muted-foreground)]">
-          <span style="color:var(--success)">+${c.stats.added}</span>
-          <span style="color:var(--error)">−${c.stats.deleted}</span>
-          <span class="w-7 text-right font-semibold" style="color:${toneVar(c.quality.score)}">${c.quality.score}</span>
-        </div>
-      </div>`;
-  }).join('');
-
-  const areasHtml = topAreas.map((a) => {
-    const w = Math.max(4, Math.round((a.churn / maxChurn) * 100));
-    return `
-      <div class="space-y-1">
-        <div class="flex justify-between text-xs gap-2">
-          <span class="font-mono truncate text-[var(--foreground)]">${esc(a.area)}</span>
-          <span class="text-[var(--muted-foreground)] tabular-nums shrink-0">${a.churn.toLocaleString()} lines</span>
-        </div>
-        <div class="h-1.5 rounded-full overflow-hidden bg-[var(--secondary)]">
-          <div class="h-full rounded-full" style="width:${w}%;background:var(--primary)"></div>
-        </div>
+        <p class="text-xs leading-relaxed text-[var(--muted-foreground)] m-0">${esc(b.summary)}</p>
       </div>`;
   }).join('');
 
@@ -81,33 +62,30 @@ export function buildCompactWidgetHtml(model) {
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
-  <div class="py-2 space-y-3 min-w-0">
+  <div class="py-2 space-y-2 min-w-0">
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
       <div class="flex items-center gap-2 min-w-0">
         <span class="font-semibold text-[var(--foreground)]">Birch</span>
         <span class="font-mono text-[var(--muted-foreground)] truncate">${esc(model.meta.repo)}${model.meta.branch ? ` · ${esc(model.meta.branch)}` : ''}</span>
       </div>
       <div class="flex items-center gap-3 tabular-nums">
+        <span><strong class="text-[var(--foreground)]">${branches.length}</strong> <span class="text-[var(--muted-foreground)]">branches</span></span>
         <span><strong class="text-[var(--foreground)]">${s.commits}</strong> <span class="text-[var(--muted-foreground)]">commits</span></span>
-        <span style="color:${s.flaggedCommits ? 'var(--error)' : 'var(--success)'}"><strong>${s.flaggedCommits}</strong> flagged</span>
         <span style="color:${h.score == null ? 'var(--muted-foreground)' : toneVar(h.score)}">Health <strong>${h.score ?? '—'}</strong></span>
         ${drift != null ? `<span style="color:${drift > 40 ? 'var(--error)' : drift > 20 ? 'var(--warning)' : 'var(--success)'}">Drift <strong>${drift}%</strong></span>` : ''}
       </div>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div class="sm:col-span-2 min-w-0">
-        <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-1">Recent commits</div>
-        <div>${rowsHtml || '<div class="text-xs text-[var(--muted-foreground)]">No commits found.</div>'}</div>
-      </div>
-      <div class="space-y-2 min-w-0">
-        <div class="text-xs font-semibold text-[var(--muted-foreground)]">Top hotspots</div>
-        ${areasHtml || '<div class="text-xs text-[var(--muted-foreground)]">No hotspot data.</div>'}
-        <div class="pt-1 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
-          Tone: <strong class="text-[var(--foreground)]">${esc(h.sentiment?.label || '—')}</strong> · ${s.newDependencies.length} new dep${s.newDependencies.length === 1 ? '' : 's'}
-        </div>
-      </div>
+    <div class="min-w-0">
+      <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-1">Branches &amp; summaries</div>
+      <div>${branchesHtml || '<div class="text-xs text-[var(--muted-foreground)]">No branches found.</div>'}</div>
     </div>
+
+    ${model.story?.chapters?.length ? `
+      <div class="pt-1 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
+        Story Mode: <strong class="text-[var(--foreground)]">${model.story.chapters.length} chapters</strong> · ${esc(model.story.subtitle)}
+      </div>
+    ` : ''}
   </div>
 </body>
 </html>`;

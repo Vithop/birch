@@ -4,8 +4,10 @@
   const state = {
     model: null,
     live: false,
-    tab: 'tree',
+    tab: 'branches',
     filter: 'all',
+    branchFilter: 'all',
+    storyStep: -1,
     search: '',
     ref: '',
     extraFilter: null, // { kind: 'theme'|'area', label, shas?: Set, area?: string }
@@ -209,6 +211,7 @@
     pill.innerHTML = `${esc(model.meta.repo)} ${model.meta.branch ? `<span class="branch-tag">${esc(model.meta.branch)}</span>` : ''}`;
     pill.title = model.meta.root;
 
+    $('#count-branches').textContent = String((model.branches || []).length);
     $('#count-tree').textContent = String(model.summary.commits);
     $('#count-hotspots').textContent = String(model.hotspots.totalFiles);
     const hBadge = $('#count-health');
@@ -230,6 +233,8 @@
     }
 
     renderKpis(model);
+    renderBranches(model);
+    renderStory(model);
     renderCommitList();
     renderDetail();
     renderDirection(model);
@@ -243,12 +248,19 @@
     const drift = m.goal && m.goal.drift != null ? Math.round(m.goal.drift * 100) : null;
     const trendTxt = h.trend > 0 ? `<span style="color:var(--good);font-size:12px;">▲ +${h.trend}</span>`
       : h.trend < 0 ? `<span style="color:var(--bad);font-size:12px;">▼ ${h.trend}</span>` : '';
+    const activeBr = (m.branches || []).filter((b) => b.status === 'active').length;
+    const totalBr = (m.branches || []).length;
 
     $('#kpi-strip').innerHTML = `
       <div class="kpi">
+        <div class="kpi-label">Branches</div>
+        <div class="kpi-value">${totalBr}</div>
+        <div class="kpi-sub">${activeBr} active · ${totalBr - activeBr} default/merged</div>
+      </div>
+      <div class="kpi">
         <div class="kpi-label">Commits <span>${m.meta.truncated ? '(capped)' : ''}</span></div>
         <div class="kpi-value">${s.commits}</div>
-        <div class="kpi-sub">${s.merges} merge${s.merges === 1 ? '' : 's'} · ${m.refs.filter((r) => r.kind === 'branch').length} branches</div>
+        <div class="kpi-sub">${s.merges} merge${s.merges === 1 ? '' : 's'} · ${m.refs.filter((r) => r.kind === 'tag').length} tag${m.refs.filter((r) => r.kind === 'tag').length === 1 ? '' : 's'}</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Flagged high-risk</div>
@@ -266,6 +278,229 @@
         <div class="kpi-sub">${drift != null ? `unrelated (${esc(m.goal.basis || 'recent')})` : 'out of 100 · message hygiene'}</div>
       </div>
     `;
+  }
+
+  // ---------- branches ----------
+  function renderBranches(m) {
+    const root = $('#branches-content');
+    const all = m.branches || [];
+    const activeCount = all.filter((b) => b.status === 'active').length;
+    const mergedCount = all.filter((b) => b.status === 'merged').length;
+    const defCount = all.filter((b) => b.isDefault).length;
+
+    const filtered = all.filter((b) => {
+      if (state.branchFilter === 'active') return b.status === 'active';
+      if (state.branchFilter === 'merged') return b.status === 'merged';
+      if (state.branchFilter === 'default') return b.isDefault;
+      return true;
+    });
+
+    const statusBadge = (b) => {
+      if (b.status === 'default') return '<span class="chip ref-branch">default</span>';
+      if (b.status === 'active') return '<span class="chip warn">active</span>';
+      if (b.status === 'merged') return '<span class="chip good">merged</span>';
+      return '<span class="chip neutral">even</span>';
+    };
+
+    const aheadBehind = (b) => {
+      if (b.isDefault) return `<span class="chip neutral">base branch</span>`;
+      if (b.status === 'merged') return `<span class="chip good">merged into ${esc(m.meta.defaultBranch || 'main')}</span>`;
+      return `<span class="chip neutral mono">+${b.ahead} / −${b.behind} vs ${esc(m.meta.defaultBranch || 'main')}</span>`;
+    };
+
+    root.innerHTML = `
+      <div class="card" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:14px;">Branch overview</strong>
+          <div class="muted" style="font-size:12px;">Each branch includes a 2-sentence summary of what is being developed and how it stands.</div>
+        </div>
+        <div class="pill-group" role="group" aria-label="Filter branches">
+          <button type="button" class="pill" data-branch-filter="all" aria-pressed="${state.branchFilter === 'all'}">All (${all.length})</button>
+          <button type="button" class="pill" data-branch-filter="active" aria-pressed="${state.branchFilter === 'active'}">Active (${activeCount})</button>
+          <button type="button" class="pill" data-branch-filter="default" aria-pressed="${state.branchFilter === 'default'}">Default (${defCount})</button>
+          <button type="button" class="pill" data-branch-filter="merged" aria-pressed="${state.branchFilter === 'merged'}">Merged (${mergedCount})</button>
+        </div>
+      </div>
+
+      ${filtered.length ? `
+        <div class="branch-list">
+          ${filtered.map((b) => `
+            <article class="branch-card status-${esc(b.status)}">
+              <div class="branch-header">
+                <div class="branch-name-row">
+                  <span class="branch-name">${esc(b.name)}</span>
+                  ${b.isCurrent ? '<span class="chip ref-head">HEAD</span>' : ''}
+                  ${statusBadge(b)}
+                  ${b.summarySource === 'ai' ? '<span class="chip agent" title="AI-generated summary">AI</span>' : ''}
+                </div>
+                ${aheadBehind(b)}
+              </div>
+
+              <p class="branch-summary">${esc(b.summary)}</p>
+
+              <div class="branch-stats tabular">
+                <span><strong>${b.stats.commits}</strong> commit${b.stats.commits === 1 ? '' : 's'}</span>
+                <span class="mono"><span class="churn-add">+${fmtNum(b.stats.added)}</span> <span class="churn-del">−${fmtNum(b.stats.deleted)}</span></span>
+                ${b.stats.avgQuality != null ? `<span class="chip ${scoreTone(b.stats.avgQuality)}">Q ${b.stats.avgQuality}</span>` : ''}
+                <span class="chip ${b.sentiment.score > 0.1 ? 'good' : b.sentiment.score < -0.1 ? 'bad' : 'neutral'}">${esc(b.sentiment.label)}</span>
+                ${b.stats.flagged ? `<span class="chip bad">⚑ ${b.stats.flagged} flagged</span>` : ''}
+                ${b.stats.newDeps ? `<span class="chip warn">+${b.stats.newDeps} dep${b.stats.newDeps === 1 ? '' : 's'}</span>` : ''}
+                ${b.stats.hasTests ? '<span class="chip good">tests</span>' : ''}
+              </div>
+
+              ${b.areas.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${b.areas.map((a) => `<span class="chip neutral mono">${esc(a)}</span>`).join('')}</div>` : ''}
+
+              <div class="branch-footer">
+                <span class="faint" style="font-size:11.5px;">Latest <span class="mono">${b.short}</span> · ${b.lastDate ? relDate(b.lastDate) : '—'}</span>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn" data-branch-tree="${esc(b.name)}" data-branch-sha="${esc(b.sha)}">View on Tree</button>
+                  <button type="button" class="btn" data-branch-tip="${esc(b.sha)}">Inspect tip</button>
+                </div>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      ` : '<div class="card empty-state">No branches match this filter.</div>'}
+    `;
+
+    $$('[data-branch-filter]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.branchFilter = btn.dataset.branchFilter;
+        renderBranches(m);
+      });
+    });
+    $$('[data-branch-tree]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.ref = btn.dataset.branchSha;
+        const sel = $('#branch-select');
+        if (sel) sel.value = state.ref;
+        state.selectedSha = btn.dataset.branchSha;
+        renderCommitList();
+        renderDetail();
+        state.selectTab('tree');
+      });
+    });
+    $$('[data-branch-tip]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.ref = '';
+        const sel = $('#branch-select');
+        if (sel) sel.value = '';
+        state.selectedSha = btn.dataset.branchTip;
+        renderCommitList();
+        renderDetail();
+        state.selectTab('tree');
+      });
+    });
+  }
+
+  // ---------- story mode ----------
+  function renderStory(m) {
+    const root = $('#story-content');
+    const story = m.story || { title: `The Story of ${m.meta.repo}`, subtitle: '', chapters: [] };
+    const chapters = story.chapters || [];
+
+    const kindLabel = {
+      origin: 'Origin',
+      branch: 'Branch',
+      merge: 'Merge',
+      milestone: 'Milestone',
+      present: 'Today',
+      development: 'Chapter',
+    };
+    const hlClass = (kind) => {
+      if (kind === 'tag') return 'ref-tag';
+      if (kind === 'merge') return 'good';
+      if (kind === 'dep') return 'warn';
+      if (kind === 'revert' || kind === 'security') return 'bad';
+      if (kind === 'branch') return 'ref-branch';
+      return 'neutral';
+    };
+
+    root.innerHTML = `
+      <div class="story-hero">
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="chip ${story.source === 'ai' ? 'agent' : 'ref-branch'}">${story.source === 'ai' ? 'AI Narrative' : 'Story Mode'}</span>
+            <span class="faint" style="font-size:12px;">${chapters.length} chapters</span>
+          </div>
+          <h2 class="story-title">${esc(story.title)}</h2>
+          <p class="story-subtitle">${esc(story.subtitle)}</p>
+        </div>
+        ${chapters.length > 1 ? `
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" id="story-prev-btn" class="btn">← Prev</button>
+            <button type="button" id="story-next-btn" class="btn primary">Step through →</button>
+            ${state.storyStep >= 0 ? `<button type="button" id="story-reset-btn" class="btn">Reset</button>` : ''}
+          </div>
+        ` : ''}
+      </div>
+
+      ${chapters.length ? `
+        <div class="story-timeline" id="story-timeline">
+          ${chapters.map((ch, idx) => `
+            <article class="story-chapter kind-${esc(ch.kind)} ${state.storyStep === idx ? 'active-step' : ''}" data-chapter-idx="${idx}">
+              <div class="story-node" aria-hidden="true">${ch.number}</div>
+              <div class="story-chapter-top">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h3 class="story-chapter-title">${esc(ch.title)}</h3>
+                  <span class="chip ${ch.kind === 'merge' ? 'good' : ch.kind === 'present' ? 'agent' : 'neutral'}">${esc(kindLabel[ch.kind] || 'Chapter')}</span>
+                  ${ch.branch ? `<span class="chip ref-branch">${esc(ch.branch)}</span>` : ''}
+                </div>
+                <span class="faint mono" style="font-size:11.5px;">${esc(ch.dateRange?.start || '')}${ch.dateRange?.end && ch.dateRange.end !== ch.dateRange.start ? ` → ${esc(ch.dateRange.end)}` : ''}</span>
+              </div>
+              <p class="story-prose">${esc(ch.narrative)}</p>
+              ${ch.highlights?.length ? `
+                <div class="story-highlights">
+                  ${ch.highlights.map((h) => `<span class="chip ${hlClass(h.kind)}" ${h.sha ? `style="cursor:pointer;" data-story-sha="${esc(h.sha)}"` : ''}>${esc(h.label)}</span>`).join('')}
+                </div>
+              ` : ''}
+              <div class="story-meta">
+                <span>
+                  ${ch.metrics?.commits || 0 ? `${ch.metrics.commits} commit${ch.metrics.commits === 1 ? '' : 's'}` : `${ch.commits?.length || 0} merge${(ch.commits?.length || 0) === 1 ? '' : 's'}`}
+                  ${ch.metrics?.added || ch.metrics?.deleted ? ` · <span class="mono"><span class="churn-add">+${fmtNum(ch.metrics.added)}</span> <span class="churn-del">−${fmtNum(ch.metrics.deleted)}</span></span>` : ''}
+                  ${ch.metrics?.areas?.length ? ` · <span class="mono faint">${esc(ch.metrics.areas.join(', '))}</span>` : ''}
+                </span>
+                ${ch.commits?.length ? `<button type="button" class="btn" data-story-chapter-filter="${idx}">View ${ch.commits.length} commit${ch.commits.length === 1 ? '' : 's'} on tree</button>` : ''}
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      ` : '<div class="card empty-state">Not enough history yet to generate a story.</div>'}
+    `;
+
+    const focusStep = (idx) => {
+      state.storyStep = idx;
+      renderStory(m);
+      const el = $(`[data-chapter-idx="${idx}"]`, $('#story-content'));
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    const prevBtn = $('#story-prev-btn', root);
+    const nextBtn = $('#story-next-btn', root);
+    const resetBtn = $('#story-reset-btn', root);
+    if (prevBtn) prevBtn.addEventListener('click', () => focusStep(state.storyStep <= 0 ? chapters.length - 1 : state.storyStep - 1));
+    if (nextBtn) nextBtn.addEventListener('click', () => focusStep((state.storyStep + 1) % chapters.length));
+    if (resetBtn) resetBtn.addEventListener('click', () => { state.storyStep = -1; renderStory(m); });
+
+    $$('[data-story-sha]', root).forEach((el) => {
+      el.addEventListener('click', () => {
+        state.extraFilter = null;
+        state.selectedSha = el.dataset.storySha;
+        renderCommitList();
+        renderDetail();
+        state.selectTab('tree');
+      });
+    });
+    $$('[data-story-chapter-filter]', root).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ch = chapters[Number(btn.dataset.storyChapterFilter)];
+        if (!ch) return;
+        state.extraFilter = { kind: 'chapter', label: `Ch ${ch.number}: ${ch.title}`, shas: new Set(ch.commits) };
+        if (ch.commits.length) state.selectedSha = ch.commits[0];
+        renderCommitList();
+        renderDetail();
+        state.selectTab('tree');
+      });
+    });
   }
 
   // ---------- tree & commits ----------
@@ -290,7 +525,7 @@
     if (state.filter === 'flagged' && !c.risk.flags.some((f) => f.severity === 'high' || f.severity === 'medium')) return false;
     if (state.filter === 'unrelated' && c.goal?.label !== 'unrelated') return false;
     if (state.extraFilter) {
-      if (state.extraFilter.kind === 'theme' && !state.extraFilter.shas.has(c.sha)) return false;
+      if ((state.extraFilter.kind === 'theme' || state.extraFilter.kind === 'chapter') && !state.extraFilter.shas.has(c.sha)) return false;
       if (state.extraFilter.kind === 'area' && !c.areas.includes(state.extraFilter.area)) return false;
     }
     if (state.search) {
@@ -314,6 +549,25 @@
       $('#active-filter-text').textContent = `Filtered by ${state.extraFilter.kind}: ${state.extraFilter.label}`;
     } else {
       extraBar.classList.add('hidden');
+    }
+
+    const banner = $('#branch-context-banner');
+    if (banner) {
+      const selectedBranch = state.ref ? (m.branches || []).find((b) => b.sha === state.ref) : null;
+      if (selectedBranch) {
+        banner.classList.remove('hidden');
+        banner.innerHTML = `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong class="mono">${esc(selectedBranch.name)}</strong>
+            <span class="chip ${selectedBranch.status === 'active' ? 'warn' : selectedBranch.status === 'merged' ? 'good' : 'ref-branch'}">${esc(selectedBranch.status)}</span>
+            ${selectedBranch.summarySource === 'ai' ? '<span class="chip agent">AI</span>' : ''}
+          </div>
+          <div class="muted">${esc(selectedBranch.summary)}</div>
+        `;
+      } else {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+      }
     }
 
     const reachable = state.ref ? ancestorSet(m.commits, state.ref) : null;

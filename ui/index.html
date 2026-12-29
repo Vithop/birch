@@ -34,7 +34,13 @@
       </div>
 
       <div class="tablist" role="tablist" aria-label="Review views">
-        <button type="button" role="tab" id="tab-tree" aria-selected="true" data-tab="tree">
+        <button type="button" role="tab" id="tab-branches" aria-selected="true" data-tab="branches">
+          Branches <span class="tab-count" id="count-branches">0</span>
+        </button>
+        <button type="button" role="tab" id="tab-story" aria-selected="false" data-tab="story">
+          Story Mode
+        </button>
+        <button type="button" role="tab" id="tab-tree" aria-selected="false" data-tab="tree">
           Tree &amp; Commits <span class="tab-count" id="count-tree">0</span>
         </button>
         <button type="button" role="tab" id="tab-direction" aria-selected="false" data-tab="direction">
@@ -53,7 +59,15 @@
   <main>
     <section id="kpi-strip" class="kpi-strip" aria-label="Repository summary"></section>
 
-    <div id="panel-tree" role="tabpanel" aria-labelledby="tab-tree" tabindex="0">
+    <div id="panel-branches" role="tabpanel" aria-labelledby="tab-branches" tabindex="0">
+      <div class="stack" id="branches-content"></div>
+    </div>
+
+    <div id="panel-story" role="tabpanel" aria-labelledby="tab-story" hidden="until-found">
+      <div class="stack" id="story-content"></div>
+    </div>
+
+    <div id="panel-tree" role="tabpanel" aria-labelledby="tab-tree" hidden="until-found">
       <div class="tree-shell">
         <div class="card tree-card">
           <div class="toolbar">
@@ -69,6 +83,7 @@
               <button type="button" class="pill" data-filter="unrelated" aria-pressed="false">Off-goal</button>
             </div>
           </div>
+          <div id="branch-context-banner" class="hidden branch-banner"></div>
           <div id="active-filter-bar" class="hidden" style="padding:6px 12px;border-bottom:1px solid var(--border);font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);">
             <span id="active-filter-text"></span>
             <button type="button" class="btn" id="clear-extra-filter">Clear</button>

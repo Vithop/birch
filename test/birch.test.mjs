@@ -59,6 +59,29 @@ test('analyzeRepo extracts graph, agent share, deps, core flags, quality, hotspo
     // Goal alignment & drift present
     assert.ok(m.goal?.goal?.text);
     assert.ok(m.goal.drift > 0);
+
+    // Branches: default, active, merged + 2-sentence summaries
+    assert.equal(m.branches.length, 3);
+    const mainBr = m.branches.find((b) => b.name === 'main');
+    const authBr = m.branches.find((b) => b.name === 'agent/auth');
+    const storBr = m.branches.find((b) => b.name === 'agent/storage');
+    assert.equal(mainBr.status, 'default');
+    assert.equal(authBr.status, 'active');
+    assert.equal(authBr.ahead, 8);
+    assert.equal(authBr.behind, 1);
+    assert.equal(storBr.status, 'merged');
+    for (const b of m.branches) {
+      const sentences = b.summary.split(/\.(?:\s+|$)/).filter(Boolean);
+      assert.equal(sentences.length, 2, `Expected 2 sentences for ${b.name}, got: ${b.summary}`);
+      assert.equal(b.summarySource, 'auto');
+    }
+
+    // Story mode: origin -> branch/merge chapters -> present
+    assert.ok(m.story.chapters.length >= 4);
+    assert.equal(m.story.chapters[0].kind, 'origin');
+    assert.equal(m.story.chapters[m.story.chapters.length - 1].kind, 'present');
+    assert.ok(m.story.chapters.some((ch) => ch.kind === 'branch' && ch.branch === 'agent/storage'));
+    assert.ok(m.story.chapters.some((ch) => ch.kind === 'merge'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -72,11 +95,13 @@ test('snapshot builders produce self-contained escaped HTML', () => {
     assert.ok(full.includes('id="birch-data"'));
     assert.ok(!full.includes('href="/styles.css"'));
     assert.ok(!full.includes('src="/app.js"'));
-    assert.ok(full.includes('Tree &amp; Commits'));
+    assert.ok(full.includes('Story Mode'));
+    assert.ok(full.includes('Branches'));
 
     const compact = buildCompactWidgetHtml(m);
-    assert.ok(compact.includes('Recent commits'));
-    assert.ok(compact.includes('Top hotspots'));
+    assert.ok(compact.includes('Branches &amp; summaries'));
+    assert.ok(compact.includes('agent/auth'));
+    assert.ok(compact.includes('Story Mode:'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -153,16 +178,29 @@ test('MCP stdio server responds to initialize, tools/list, and birch_summary / b
     const payload = JSON.parse(sum.result.content[0].text);
     assert.ok(payload.health.score >= 0);
     assert.ok(payload.flaggedCommits.length > 0);
+    assert.equal(payload.branches.length, 3);
+    assert.ok(payload.story.chapters.length >= 4);
 
     const ins = await rpc(4, 'tools/call', {
       name: 'birch_publish_insights',
-      arguments: { repo: dir, verdict: 'UI drift detected', summary: 'Agent spent most churn in src/ui.', risks: ['Untested auth fixes'] },
+      arguments: {
+        repo: dir,
+        verdict: 'UI drift detected',
+        summary: 'Agent spent most churn in src/ui.',
+        risks: ['Untested auth fixes'],
+        branchSummaries: {
+          'agent/auth': 'Adds JWT session handling and an unrequested admin dashboard. It is ready for review after pruning scope and adding tests.',
+        },
+      },
     });
     const insPayload = JSON.parse(ins.result.content[0].text);
     assert.equal(insPayload.ok, true);
     const updated = analyzeRepo(dir);
     assert.equal(updated.insights.verdict, 'UI drift detected');
     assert.equal(updated.insights.stale, false);
+    const authBr = updated.branches.find((b) => b.name === 'agent/auth');
+    assert.equal(authBr.summarySource, 'ai');
+    assert.ok(authBr.summary.includes('JWT session handling'));
   } finally {
     proc.kill('SIGTERM');
     fs.rmSync(dir, { recursive: true, force: true });

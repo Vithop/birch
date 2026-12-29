@@ -21,9 +21,11 @@ Use Birch to review **the forest, not the individual lines**: git tree shape, co
 2. **Publish directional insights (recommended)**
    - Synthesize a crisp assessment of where the project is heading and call `birch_publish_insights` with:
      - `verdict`: short headline (e.g. "On track for v1 API, but UI churn is drifting")
-     - `summary`: 2–4 sentences describing momentum, themes, and balance of agent vs human work
+     - `summary`: 2–4 sentences describing momentum, themes, and project health
+     - `branchSummaries`: map of branch name → crisp **2-sentence summary** of what is being developed on that branch and how it stands
      - `risks`: concrete risks (core edits, new deps, rework hotspots, untested fixes, vague commits)
      - `suggestions`: actionable next steps (split oversized commits, add tests, prune deps, realign scope)
+     - `story` *(optional)*: custom chronological chapters overriding the auto-generated Story Mode
 
 3. **Surface the visual review**
    - **Standalone dashboard artifact** (best for full exploration across all 4 tabs): call `birch_snapshot` with `compact: false` writing to `<artifact_dir>/birch-review.html` and present the link.

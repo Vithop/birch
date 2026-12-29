@@ -4,6 +4,8 @@
 
 Birch is a zero-dependency git tree review plugin built first for **Antigravity** (and portable to any MCP-capable agent harness). Instead of reviewing agent-authored commits line by line, Birch zooms out to the **forest**:
 
+- **Branches with 2-sentence summaries** — lists every branch (default, active, merged) with ahead/behind counts, stats, risk/dep alerts, and a concise 2-sentence summary of what is being developed (auto-generated or AI-published)
+- **Story Mode** — turns git history into a chronological, chapter-by-chapter narrative of how the project started, branched out, merged, hit milestones, and reached today
 - **Interactive git tree & commit graph** — lane-laid-out SVG branch/merge graph with agent vs. human markers, branch/tag/HEAD chips, search, and cross-tab filtering
 - **Commit message & shape quality** — catches vague subjects (`wip`, `Updated server`), oversized or mixed-concern commits, missing bodies on large changes, and Conventional Commit nudges
 - **Project direction & goal drift** — groups commits into themes/milestones, scores commit alignment against a project goal, and renders agent-published narrative insights
