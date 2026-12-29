@@ -38,7 +38,6 @@ export function buildCompactWidgetHtml(model) {
   const recent = model.commits.filter((c) => !c.isMerge).slice(0, 6);
   const topAreas = model.hotspots.areas.slice(0, 4);
   const maxChurn = Math.max(1, ...topAreas.map((a) => a.churn));
-  const agentPct = s.commits ? Math.round((s.agentCommits / s.commits) * 100) : 0;
   const drift = model.goal?.drift != null ? Math.round(model.goal.drift * 100) : null;
   const toneVar = (score) => (score >= 75 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--error)');
 
@@ -63,15 +62,14 @@ export function buildCompactWidgetHtml(model) {
 
   const areasHtml = topAreas.map((a) => {
     const w = Math.max(4, Math.round((a.churn / maxChurn) * 100));
-    const ap = a.churn ? Math.round((a.agentChurn / a.churn) * 100) : 0;
     return `
       <div class="space-y-1">
         <div class="flex justify-between text-xs gap-2">
           <span class="font-mono truncate text-[var(--foreground)]">${esc(a.area)}</span>
-          <span class="text-[var(--muted-foreground)] tabular-nums shrink-0">${a.churn.toLocaleString()} · ${ap}% agent</span>
+          <span class="text-[var(--muted-foreground)] tabular-nums shrink-0">${a.churn.toLocaleString()} lines</span>
         </div>
         <div class="h-1.5 rounded-full overflow-hidden bg-[var(--secondary)]">
-          <div class="h-full rounded-full" style="width:${w}%;background:${ap > 60 ? 'var(--chart-2)' : 'var(--primary)'}"></div>
+          <div class="h-full rounded-full" style="width:${w}%;background:var(--primary)"></div>
         </div>
       </div>`;
   }).join('');
@@ -90,7 +88,7 @@ export function buildCompactWidgetHtml(model) {
         <span class="font-mono text-[var(--muted-foreground)] truncate">${esc(model.meta.repo)}${model.meta.branch ? ` · ${esc(model.meta.branch)}` : ''}</span>
       </div>
       <div class="flex items-center gap-3 tabular-nums">
-        <span><strong class="text-[var(--foreground)]">${s.commits}</strong> <span class="text-[var(--muted-foreground)]">commits (${agentPct}% agent)</span></span>
+        <span><strong class="text-[var(--foreground)]">${s.commits}</strong> <span class="text-[var(--muted-foreground)]">commits</span></span>
         <span style="color:${s.flaggedCommits ? 'var(--error)' : 'var(--success)'}"><strong>${s.flaggedCommits}</strong> flagged</span>
         <span style="color:${h.score == null ? 'var(--muted-foreground)' : toneVar(h.score)}">Health <strong>${h.score ?? '—'}</strong></span>
         ${drift != null ? `<span style="color:${drift > 40 ? 'var(--error)' : drift > 20 ? 'var(--warning)' : 'var(--success)'}">Drift <strong>${drift}%</strong></span>` : ''}

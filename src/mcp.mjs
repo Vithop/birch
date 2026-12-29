@@ -116,7 +116,7 @@ function digest(model) {
     } : null,
     topAreas: model.hotspots.areas.slice(0, 8),
     topFiles: model.hotspots.files.slice(0, 10).map((f) => ({ path: f.path, churn: f.churn, commits: f.commits, heat: f.heat, core: f.core })),
-    themes: model.direction.themes.slice(0, 8).map((t) => ({ title: t.title, count: t.count, churn: t.churn, agentShare: t.agentShare, active: t.active })),
+    themes: model.direction.themes.slice(0, 8).map((t) => ({ title: t.title, count: t.count, churn: t.churn, active: t.active })),
     flaggedCommits: flagged,
     recentCommits: model.commits.filter((c) => !c.isMerge).slice(0, 12).map((c) => ({
       sha: c.short,

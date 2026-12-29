@@ -45,7 +45,6 @@ export function computeThemes(commits, refs) {
       types,
       commits: list.map((c) => c.sha),
       count: list.length,
-      agentShare: list.filter((c) => c.isAgent).length / list.length,
       churn: list.reduce((s, c) => s + c.stats.added + c.stats.deleted, 0),
       areas: Object.entries(areaCounts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([a]) => a),
       start: list[0].date,
@@ -56,7 +55,7 @@ export function computeThemes(commits, refs) {
   if (misc.length) {
     themes.push({
       id: 'misc', title: 'Scattered changes', kind: 'misc', dominantType: 'chore', types: {}, commits: misc.map((c) => c.sha), count: misc.length,
-      agentShare: misc.filter((c) => c.isAgent).length / misc.length, churn: misc.reduce((s, c) => s + c.stats.added + c.stats.deleted, 0),
+      churn: misc.reduce((s, c) => s + c.stats.added + c.stats.deleted, 0),
       areas: [], start: misc[0].date, end: misc[misc.length - 1].date, active: misc.some((c) => recentShas.has(c.sha)),
     });
   }

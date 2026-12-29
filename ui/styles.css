@@ -603,16 +603,6 @@ table.data-table tbody tr:hover { background: var(--surface-hover); }
   z-index: 60;
 }
 
-.agent-bar {
-  display: inline-flex;
-  width: 48px;
-  height: 6px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--human-soft);
-}
-.agent-bar > span { background: var(--agent); display: block; height: 100%; }
-
 /* Narrative insights */
 .insight-banner {
   border-left: 3.5px solid var(--accent);

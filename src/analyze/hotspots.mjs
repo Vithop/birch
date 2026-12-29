@@ -19,19 +19,17 @@ export function computeHotspots(commits, { ignorePaths, corePaths, healthWindow 
       const churn = f.added + f.deleted;
       let s = files.get(f.path);
       if (!s) {
-        s = { path: f.path, kind: f.kind, area: f.area, commits: 0, added: 0, deleted: 0, churn: 0, agentChurn: 0, heat: 0, recentCommits: 0, authors: new Set(), lastSha: c.sha, lastDate: c.date, firstDate: c.date, core: isCore(f.path) };
+        s = { path: f.path, kind: f.kind, area: f.area, commits: 0, added: 0, deleted: 0, churn: 0, heat: 0, recentCommits: 0, authors: new Set(), lastSha: c.sha, lastDate: c.date, firstDate: c.date, core: isCore(f.path) };
         files.set(f.path, s);
       }
       s.commits++; s.added += f.added; s.deleted += f.deleted; s.churn += churn; s.heat += churn * w;
-      if (c.isAgent) s.agentChurn += churn;
       if (recent) s.recentCommits++;
       s.authors.add(c.isAgent ? `🤖 ${c.agentName || 'agent'}` : c.author);
       s.firstDate = c.date;
 
       let a = areas.get(f.area);
-      if (!a) { a = { area: f.area, commits: new Set(), churn: 0, agentChurn: 0, files: new Set(), lastDate: c.date }; areas.set(f.area, a); }
+      if (!a) { a = { area: f.area, commits: new Set(), churn: 0, files: new Set(), lastDate: c.date }; areas.set(f.area, a); }
       a.commits.add(c.sha); a.churn += churn; a.files.add(f.path);
-      if (c.isAgent) a.agentChurn += churn;
     }
   });
 
@@ -39,7 +37,7 @@ export function computeHotspots(commits, { ignorePaths, corePaths, healthWindow 
     .map((s) => ({ ...s, authors: [...s.authors], heat: Math.round(s.heat) }))
     .sort((a, b) => b.churn - a.churn);
   const areaList = [...areas.values()]
-    .map((a) => ({ area: a.area, commits: a.commits.size, churn: a.churn, agentChurn: a.agentChurn, files: a.files.size, lastDate: a.lastDate }))
+    .map((a) => ({ area: a.area, commits: a.commits.size, churn: a.churn, files: a.files.size, lastDate: a.lastDate }))
     .sort((a, b) => b.churn - a.churn);
 
   const totalChurn = fileList.reduce((s, f) => s + f.churn, 0) || 1;

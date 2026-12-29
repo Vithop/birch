@@ -7,7 +7,7 @@ Birch is a zero-dependency git tree review plugin built first for **Antigravity*
 - **Interactive git tree & commit graph** — lane-laid-out SVG branch/merge graph with agent vs. human markers, branch/tag/HEAD chips, search, and cross-tab filtering
 - **Commit message & shape quality** — catches vague subjects (`wip`, `Updated server`), oversized or mixed-concern commits, missing bodies on large changes, and Conventional Commit nudges
 - **Project direction & goal drift** — groups commits into themes/milestones, scores commit alignment against a project goal, and renders agent-published narrative insights
-- **Hotspot map & effort timeline** — recency-weighted file churn, area heatmap tiles, agent churn %, and stacked effort-over-time bars
+- **Hotspot map & effort timeline** — recency-weighted file churn, area heatmap tiles, and stacked effort-over-time bars
 - **Health & sentiment analyzer** — composite 0–100 health score across 7 indicators (commit hygiene, stability, test discipline, commit focus, rework/thrash, risk exposure, message tone), rolling sentiment trend chart, and strained-commit callouts
 - **Risk & dependency flags** — highlights edits to configured `corePaths`, sensitive paths (auth/security, schema/migrations, CI, infra, build config), untested fixes/features, and exact added/updated/removed dependencies parsed from manifests (`package.json`, `requirements.txt`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Gemfile`, `pubspec.yaml`, `composer.json`)
 

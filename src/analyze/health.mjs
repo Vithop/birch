@@ -63,7 +63,6 @@ function windowStats(commits) {
   const highFlags = riskBase.reduce((s, c) => s + c.risk.flags.filter((f) => f.severity === 'high' && f.kind !== 'dependency').length, 0);
   const newDeps = riskBase.reduce((s, c) => s + c.risk.deps.added.length, 0);
   const sentiment = avg((c) => c.sentiment.score);
-  const agentShare = real.filter((c) => c.isAgent).length / n;
 
   const indicators = [
     { id: 'quality', label: 'Commit messages', weight: 0.2, score: quality, value: `${Math.round(quality)}/100 avg`, detail: 'Average message & shape quality (vague subjects, missing bodies, conventional format).' },
@@ -76,7 +75,7 @@ function windowStats(commits) {
   ].map((i) => ({ ...i, score: Math.round(i.score), status: i.score >= 75 ? 'good' : i.score >= 50 ? 'watch' : 'bad' }));
 
   const score = Math.round(indicators.reduce((s, i) => s + i.score * i.weight, 0) / indicators.reduce((s, i) => s + i.weight, 0));
-  return { n, score, indicators, sentiment, agentShare, newDeps, highFlags };
+  return { n, score, indicators, sentiment, newDeps, highFlags };
 }
 
 export function sentimentLabel(s) {
@@ -117,7 +116,6 @@ export function computeHealth(commits, { healthWindow }) {
     trend,
     previousScore: prev ? prev.score : null,
     window: cur.n,
-    agentShare: cur.agentShare,
     indicators: cur.indicators,
     series,
   };

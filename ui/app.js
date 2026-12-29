@@ -240,7 +240,6 @@
   function renderKpis(m) {
     const s = m.summary;
     const h = m.health;
-    const agentPct = s.commits ? Math.round((s.agentCommits / s.commits) * 100) : 0;
     const drift = m.goal && m.goal.drift != null ? Math.round(m.goal.drift * 100) : null;
     const trendTxt = h.trend > 0 ? `<span style="color:var(--good);font-size:12px;">▲ +${h.trend}</span>`
       : h.trend < 0 ? `<span style="color:var(--bad);font-size:12px;">▼ ${h.trend}</span>` : '';
@@ -250,11 +249,6 @@
         <div class="kpi-label">Commits <span>${m.meta.truncated ? '(capped)' : ''}</span></div>
         <div class="kpi-value">${s.commits}</div>
         <div class="kpi-sub">${s.merges} merge${s.merges === 1 ? '' : 's'} · ${m.refs.filter((r) => r.kind === 'branch').length} branches</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Agent share</div>
-        <div class="kpi-value">${agentPct}%</div>
-        <div class="kpi-sub">${s.agentCommits} agent · ${s.humanCommits} human</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Flagged high-risk</div>
@@ -603,10 +597,6 @@
                 ${t.active ? '<span class="chip good">active</span>' : '<span class="chip neutral">quiet</span>'}
               </div>
               <div style="font-size:12px;color:var(--text-muted);">${t.count} commits · ${fmtNum(t.churn)} lines · ${esc(t.dominantType)}</div>
-              <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-muted);">
-                <span class="agent-bar"><span style="width:${pct(t.agentShare)}"></span></span>
-                <span>${pct(t.agentShare)} agent</span>
-              </div>
             </div>
           `).join('')}
         </div>
@@ -682,7 +672,6 @@
     const maxArea = Math.max(1, ...hs.areas.map((a) => a.churn));
 
     const areaTiles = hs.areas.slice(0, 18).map((a) => {
-      const agentP = a.churn ? a.agentChurn / a.churn : 0;
       const intensity = Math.round((a.churn / maxArea) * 100);
       return `
         <button type="button" class="area-tile ${state.hotspotArea === a.area ? 'active' : ''}" data-area="${esc(a.area)}">
@@ -691,8 +680,7 @@
             <span class="faint mono" style="font-size:11px;">${a.files}f</span>
           </div>
           <div style="font-size:12px;color:var(--text-muted);">${fmtNum(a.churn)} lines · ${a.commits} commits</div>
-          <div class="meter"><span style="width:${intensity}%;background:${agentP > 0.6 ? 'var(--agent)' : 'var(--accent)'}"></span></div>
-          <div style="font-size:11px;color:var(--text-faint);">${pct(agentP)} agent churn</div>
+          <div class="meter"><span style="width:${intensity}%;background:var(--accent)"></span></div>
         </button>
       `;
     }).join('');
@@ -704,8 +692,8 @@
       .slice()
       .sort((a, b) => {
         const k = state.hotspotSort;
-        const av = k === 'agent' ? (a.churn ? a.agentChurn / a.churn : 0) : a[k];
-        const bv = k === 'agent' ? (b.churn ? b.agentChurn / b.churn : 0) : b[k];
+        const av = a[k];
+        const bv = b[k];
         return state.hotspotDir === 'desc' ? (bv > av ? 1 : bv < av ? -1 : 0) : (av > bv ? 1 : av < bv ? -1 : 0);
       });
     const maxHeat = Math.max(1, ...hs.files.map((f) => f.heat));
@@ -746,14 +734,12 @@
                 <th data-sort="heat">Heat${sortArrow('heat')}</th>
                 <th data-sort="churn">Churn${sortArrow('churn')}</th>
                 <th data-sort="commits">Commits${sortArrow('commits')}</th>
-                <th data-sort="agent">Agent %${sortArrow('agent')}</th>
                 <th>Last edited</th>
               </tr>
             </thead>
             <tbody>
               ${rows.slice(0, 60).map((f) => {
                 const hp = Math.round((f.heat / maxHeat) * 100);
-                const ap = f.churn ? f.agentChurn / f.churn : 0;
                 const heatColor = hp > 70 ? 'var(--bad)' : hp > 40 ? 'var(--warn)' : 'var(--accent)';
                 return `
                   <tr>
@@ -762,7 +748,6 @@
                     <td><div class="heat-cell"><div class="heat-bar"><span style="width:${hp}%;background:${heatColor}"></span></div><span class="mono tabular faint" style="font-size:11.5px;">${fmtNum(f.heat)}</span></div></td>
                     <td class="mono tabular" style="font-size:12px;"><span class="churn-add">+${f.added}</span> <span class="churn-del">−${f.deleted}</span></td>
                     <td class="tabular">${f.commits}</td>
-                    <td><span class="agent-bar" title="${pct(ap)} agent"><span style="width:${pct(ap)}"></span></span> <span class="faint tabular" style="font-size:11.5px;">${pct(ap)}</span></td>
                     <td class="faint" style="font-size:11.5px;white-space:nowrap;">${relDate(f.lastDate)}</td>
                   </tr>
                 `;
@@ -867,7 +852,7 @@
               <span class="chip ${sentColor}">Tone: ${esc(h.sentiment?.label || '—')} (${h.sentiment?.score ?? 0})</span>
               ${h.previousScore != null ? `<span class="chip ${h.trend >= 0 ? 'good' : 'bad'}">${h.trend >= 0 ? '+' : ''}${h.trend} vs prior window</span>` : ''}
             </div>
-            <p class="muted" style="margin:6px 0 0;font-size:13px;">Scored across the last <strong>${h.window || 0}</strong> non-merge commits (${pct(h.agentShare)} agent-authored). Combines commit hygiene, fix/revert rate, test discipline, commit focus, rework, risk flags, and message tone.</p>
+            <p class="muted" style="margin:6px 0 0;font-size:13px;">Scored across the last <strong>${h.window || 0}</strong> non-merge commits. Combines commit hygiene, fix/revert rate, test discipline, commit focus, rework, risk flags, and message tone.</p>
           </div>
         </div>
       </div>
