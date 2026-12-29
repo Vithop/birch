@@ -11,7 +11,7 @@ import { buildSnapshotHtml, buildCompactWidgetHtml } from '../src/snapshot.mjs';
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 
 function makeSampleRepo() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canopy-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'birch-test-'));
   execFileSync('bash', [path.join(ROOT, 'scripts', 'make-sample-repo.sh'), dir], { stdio: 'pipe' });
   return dir;
 }
@@ -69,7 +69,7 @@ test('snapshot builders produce self-contained escaped HTML', () => {
   try {
     const m = analyzeRepo(dir);
     const full = buildSnapshotHtml(m);
-    assert.ok(full.includes('id="canopy-data"'));
+    assert.ok(full.includes('id="birch-data"'));
     assert.ok(!full.includes('href="/styles.css"'));
     assert.ok(!full.includes('src="/app.js"'));
     assert.ok(full.includes('Tree &amp; Commits'));
@@ -89,7 +89,7 @@ test('live HTTP server serves UI, model, and goal persistence', async () => {
     const htmlRes = await fetch(srv.url + '/');
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
-    assert.ok(html.includes('Canopy'));
+    assert.ok(html.includes('Birch'));
 
     const modelRes = await fetch(srv.url + '/api/model');
     assert.equal(modelRes.status, 200);
@@ -111,9 +111,9 @@ test('live HTTP server serves UI, model, and goal persistence', async () => {
   }
 });
 
-test('MCP stdio server responds to initialize, tools/list, and canopy_summary / canopy_publish_insights', async () => {
+test('MCP stdio server responds to initialize, tools/list, and birch_summary / birch_publish_insights', async () => {
   const dir = makeSampleRepo();
-  const proc = spawn('node', [path.join(ROOT, 'bin', 'canopy.mjs'), 'mcp'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const proc = spawn('node', [path.join(ROOT, 'bin', 'birch.mjs'), 'mcp'], { stdio: ['pipe', 'pipe', 'pipe'] });
   const responses = new Map();
   let buf = '';
   proc.stdout.on('data', (chunk) => {
@@ -140,22 +140,22 @@ test('MCP stdio server responds to initialize, tools/list, and canopy_summary / 
 
   try {
     const init = await rpc(1, 'initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
-    assert.equal(init.result.serverInfo.name, 'canopy-review');
+    assert.equal(init.result.serverInfo.name, 'birch-review');
 
     const list = await rpc(2, 'tools/list', {});
     const names = list.result.tools.map((t) => t.name);
-    assert.ok(names.includes('canopy_open_review'));
-    assert.ok(names.includes('canopy_summary'));
-    assert.ok(names.includes('canopy_snapshot'));
-    assert.ok(names.includes('canopy_publish_insights'));
+    assert.ok(names.includes('birch_open_review'));
+    assert.ok(names.includes('birch_summary'));
+    assert.ok(names.includes('birch_snapshot'));
+    assert.ok(names.includes('birch_publish_insights'));
 
-    const sum = await rpc(3, 'tools/call', { name: 'canopy_summary', arguments: { repo: dir } });
+    const sum = await rpc(3, 'tools/call', { name: 'birch_summary', arguments: { repo: dir } });
     const payload = JSON.parse(sum.result.content[0].text);
     assert.ok(payload.health.score >= 0);
     assert.ok(payload.flaggedCommits.length > 0);
 
     const ins = await rpc(4, 'tools/call', {
-      name: 'canopy_publish_insights',
+      name: 'birch_publish_insights',
       arguments: { repo: dir, verdict: 'UI drift detected', summary: 'Agent spent most churn in src/ui.', risks: ['Untested auth fixes'] },
     });
     const insPayload = JSON.parse(ins.result.content[0].text);

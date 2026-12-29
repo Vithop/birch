@@ -25,7 +25,7 @@ export function buildSnapshotHtml(model) {
   const js = fs.readFileSync(path.join(UI_DIR, 'app.js'), 'utf8');
   return html
     .replace('<link rel="stylesheet" href="/styles.css">', `<style>\n${css}\n</style>`)
-    .replace('<script src="/app.js"></script>', `<script id="canopy-data" type="application/json">${safeJson(model)}</script>\n  <script>\n${js}\n</script>`);
+    .replace('<script src="/app.js"></script>', `<script id="birch-data" type="application/json">${safeJson(model)}</script>\n  <script>\n${js}\n</script>`);
 }
 
 /**
@@ -86,7 +86,7 @@ export function buildCompactWidgetHtml(model) {
   <div class="py-2 space-y-3 min-w-0">
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="font-semibold text-[var(--foreground)]">Canopy</span>
+        <span class="font-semibold text-[var(--foreground)]">Birch</span>
         <span class="font-mono text-[var(--muted-foreground)] truncate">${esc(model.meta.repo)}${model.meta.branch ? ` · ${esc(model.meta.branch)}` : ''}</span>
       </div>
       <div class="flex items-center gap-3 tabular-nums">

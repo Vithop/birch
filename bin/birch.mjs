@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Canopy CLI — git tree review dashboard, snapshot exporter, and MCP server.
+// Birch CLI — git tree review dashboard, snapshot exporter, and MCP server.
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeRepo, repoInfo, saveGoal, VERSION } from '../src/index.mjs';
@@ -26,23 +26,23 @@ function parseArgs(argv) {
 }
 
 function help() {
-  console.log(`Canopy v${VERSION} — Review the git tree from above
+  console.log(`Birch v${VERSION} — Review the git tree from above
 
 Usage:
-  canopy serve [options]       Start the live review dashboard on 127.0.0.1
-  canopy mcp                   Run as an MCP stdio server
-  canopy snapshot [options]    Export a self-contained HTML review snapshot
-  canopy summary [options]     Print a high-level health & direction summary
-  canopy goal <text> [options] Save the project goal for alignment/drift tracking
+  birch serve [options]       Start the live review dashboard on 127.0.0.1
+  birch mcp                   Run as an MCP stdio server
+  birch snapshot [options]    Export a self-contained HTML review snapshot
+  birch summary [options]     Print a high-level health & direction summary
+  birch goal <text> [options] Save the project goal for alignment/drift tracking
 
 Options:
   --repo <path>    Git repository path (default: current directory)
   --port <n>       Port for serve (default: 4317, 0 for random free port)
   --limit <n>      Max commits to inspect (default: 400)
   --range <rev>    Git revision range (e.g. main..HEAD)
-  --out <file>     Output file for snapshot (default: canopy-review.html)
+  --out <file>     Output file for snapshot (default: birch-review.html)
   --compact        Emit a compact inline chat widget HTML for snapshot
-  --shared         Save goal in .canopy/goal.md instead of .git/canopy/goal.md
+  --shared         Save goal in .birch/goal.md instead of .git/birch/goal.md
   --json           Emit JSON output for summary
 `);
 }
@@ -64,7 +64,7 @@ async function main() {
   if (cmd === 'serve') {
     const port = flags.port !== undefined ? Number(flags.port) : 4317;
     const srv = await startServer({ repo, port, limit, range });
-    console.log(`Canopy serving ${srv.repo}`);
+    console.log(`Birch serving ${srv.repo}`);
     console.log(`Local dashboard: ${srv.localhostUrl}`);
     const stop = async () => { await srv.close(); process.exit(0); };
     process.on('SIGINT', stop);
@@ -75,7 +75,7 @@ async function main() {
   if (cmd === 'snapshot') {
     const model = analyzeRepo(repo, { limit, range });
     const html = flags.compact ? buildCompactWidgetHtml(model) : buildSnapshotHtml(model);
-    const out = path.resolve(typeof flags.out === 'string' ? flags.out : 'canopy-review.html');
+    const out = path.resolve(typeof flags.out === 'string' ? flags.out : 'birch-review.html');
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, html, 'utf8');
     console.log(`Wrote ${flags.compact ? 'compact widget' : 'snapshot'} to ${out} (${Buffer.byteLength(html)} bytes)`);
@@ -98,7 +98,7 @@ async function main() {
   if (cmd === 'goal') {
     const text = pos.slice(1).join(' ').trim();
     if (!text) {
-      console.error('Usage: canopy goal "<project goal>" [--shared]');
+      console.error('Usage: birch goal "<project goal>" [--shared]');
       process.exit(1);
     }
     const info = repoInfo(repo);
@@ -113,6 +113,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(`canopy: ${err.message}`);
+  console.error(`birch: ${err.message}`);
   process.exit(1);
 });

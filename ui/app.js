@@ -51,14 +51,14 @@
   }
 
   function loadTheme() {
-    try { return localStorage.getItem('canopy-theme') || 'auto'; } catch { return 'auto'; }
+    try { return localStorage.getItem('birch-theme') || 'auto'; } catch { return 'auto'; }
   }
   function applyTheme(t) {
     state.theme = t;
     const root = document.documentElement;
     if (t === 'auto') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', t);
-    try { localStorage.setItem('canopy-theme', t); } catch { /* ignore */ }
+    try { localStorage.setItem('birch-theme', t); } catch { /* ignore */ }
     const btn = $('#theme-btn');
     if (btn) btn.textContent = `Theme: ${t[0].toUpperCase() + t.slice(1)}`;
   }
@@ -123,7 +123,7 @@
     setupTabs();
     bindControls();
 
-    const embedded = $('#canopy-data');
+    const embedded = $('#birch-data');
     if (embedded) {
       state.live = false;
       $('#live-badge').className = 'live-badge snapshot';
@@ -203,7 +203,7 @@
   // ---------- main render ----------
   function render(model) {
     state.model = model;
-    document.title = `Canopy — ${model.meta.repo}`;
+    document.title = `Birch — ${model.meta.repo}`;
 
     const pill = $('#repo-pill');
     pill.innerHTML = `${esc(model.meta.repo)} ${model.meta.branch ? `<span class="branch-tag">${esc(model.meta.branch)}</span>` : ''}`;
@@ -574,7 +574,7 @@
             </div>
           ` : ''}
           ${m.goal.keywords?.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;">${m.goal.keywords.slice(0, 18).map((k) => `<span class="chip neutral">${esc(k)}</span>`).join('')}</div>` : ''}
-        ` : `<p class="muted" style="margin:0 0 10px;">Set a project goal so Canopy can score whether recent agent commits stay on track or drift into unrelated work.</p>`}
+        ` : `<p class="muted" style="margin:0 0 10px;">Set a project goal so Birch can score whether recent agent commits stay on track or drift into unrelated work.</p>`}
         ${state.live ? `
           <details ${goal ? '' : 'open'}>
             <summary style="cursor:pointer;font-size:12px;color:var(--accent);font-weight:550;">${goal ? 'Edit goal' : 'Write project goal'}</summary>
@@ -583,7 +583,7 @@
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <button type="button" id="save-goal-btn" class="btn primary">Save goal</button>
                 <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:5px;">
-                  <input type="checkbox" id="goal-shared-chk" ${goal?.scope === 'shared' ? 'checked' : ''}> Save in .canopy/goal.md (shared)
+                  <input type="checkbox" id="goal-shared-chk" ${goal?.scope === 'shared' ? 'checked' : ''}> Save in .birch/goal.md (shared)
                 </label>
               </div>
             </div>

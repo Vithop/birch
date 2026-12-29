@@ -1,4 +1,4 @@
-// Zero-dependency MCP stdio server for Canopy (JSON-RPC 2.0, newline-delimited).
+// Zero-dependency MCP stdio server for Birch (JSON-RPC 2.0, newline-delimited).
 import readline from 'node:readline';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +12,8 @@ let activeServer = null;
 
 const TOOLS = [
   {
-    name: 'canopy_open_review',
-    description: 'Start (or reuse) the live Canopy git tree review web UI on localhost for a repository and return its URL plus a brief health/direction summary.',
+    name: 'birch_open_review',
+    description: 'Start (or reuse) the live Birch git tree review web UI on localhost for a repository and return its URL plus a brief health/direction summary.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -24,7 +24,7 @@ const TOOLS = [
     },
   },
   {
-    name: 'canopy_summary',
+    name: 'birch_summary',
     description: 'Return a high-level review digest of a git repository: health score, indicators, message sentiment, commit quality, top hotspots, themes, goal drift, new dependencies, and flagged high-risk commits.',
     inputSchema: {
       type: 'object',
@@ -36,8 +36,8 @@ const TOOLS = [
     },
   },
   {
-    name: 'canopy_snapshot',
-    description: 'Write a self-contained HTML snapshot of the Canopy review (full dashboard or compact inline chat widget) to a file path.',
+    name: 'birch_snapshot',
+    description: 'Write a self-contained HTML snapshot of the Birch review (full dashboard or compact inline chat widget) to a file path.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -50,21 +50,21 @@ const TOOLS = [
     },
   },
   {
-    name: 'canopy_set_goal',
-    description: 'Set or update the project goal used by Canopy to score commit alignment and detect drift.',
+    name: 'birch_set_goal',
+    description: 'Set or update the project goal used by Birch to score commit alignment and detect drift.',
     inputSchema: {
       type: 'object',
       properties: {
         repo: { type: 'string', description: 'Path to the git repository (defaults to current working directory).' },
         text: { type: 'string', description: 'Project goal or milestone description.' },
-        shared: { type: 'boolean', description: 'If true, write to .canopy/goal.md (committable); otherwise store privately in .git/canopy/goal.md.' },
+        shared: { type: 'boolean', description: 'If true, write to .birch/goal.md (committable); otherwise store privately in .git/birch/goal.md.' },
       },
       required: ['text'],
     },
   },
   {
-    name: 'canopy_publish_insights',
-    description: 'Publish AI-generated project direction insights (verdict, narrative summary, risks, suggested next moves) shown in the Canopy Direction & Goal tab.',
+    name: 'birch_publish_insights',
+    description: 'Publish AI-generated project direction insights (verdict, narrative summary, risks, suggested next moves) shown in the Birch Direction & Goal tab.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -78,8 +78,8 @@ const TOOLS = [
     },
   },
   {
-    name: 'canopy_stop_review',
-    description: 'Stop the currently running live Canopy review server.',
+    name: 'birch_stop_review',
+    description: 'Stop the currently running live Birch review server.',
     inputSchema: { type: 'object', properties: {} },
   },
 ];
@@ -133,7 +133,7 @@ function digest(model) {
 }
 
 async function handleToolCall(name, args = {}) {
-  if (name === 'canopy_open_review') {
+  if (name === 'birch_open_review') {
     const target = repoInfo(args.repo);
     if (activeServer && activeServer.repo !== target.root) {
       await activeServer.close();
@@ -154,12 +154,12 @@ async function handleToolCall(name, args = {}) {
     };
   }
 
-  if (name === 'canopy_summary') {
+  if (name === 'birch_summary') {
     const model = analyzeRepo(args.repo, { limit: args.limit || 400, range: args.range || null });
     return digest(model);
   }
 
-  if (name === 'canopy_snapshot') {
+  if (name === 'birch_snapshot') {
     const model = analyzeRepo(args.repo, { limit: args.limit || 400 });
     const html = args.compact ? buildCompactWidgetHtml(model) : buildSnapshotHtml(model);
     const out = path.resolve(args.outputPath);
@@ -168,14 +168,14 @@ async function handleToolCall(name, args = {}) {
     return { outputPath: out, bytes: Buffer.byteLength(html), compact: Boolean(args.compact), head: model.meta.head?.slice(0, 7) || null };
   }
 
-  if (name === 'canopy_set_goal') {
+  if (name === 'birch_set_goal') {
     const info = repoInfo(args.repo);
     const file = saveGoal(info, args.text, { shared: Boolean(args.shared) });
     if (activeServer && activeServer.repo === info.root) activeServer.refresh();
     return { ok: true, path: file, scope: args.shared ? 'shared' : 'private' };
   }
 
-  if (name === 'canopy_publish_insights') {
+  if (name === 'birch_publish_insights') {
     const info = repoInfo(args.repo);
     const { file, doc } = saveInsights(info, {
       verdict: String(args.verdict || ''),
@@ -187,7 +187,7 @@ async function handleToolCall(name, args = {}) {
     return { ok: true, path: file, headSha: doc.headSha?.slice(0, 7) || null, generatedAt: doc.generatedAt };
   }
 
-  if (name === 'canopy_stop_review') {
+  if (name === 'birch_stop_review') {
     if (!activeServer) return { ok: true, message: 'No review server running.' };
     await activeServer.close();
     activeServer = null;
@@ -223,7 +223,7 @@ export function runMcpServer() {
           result: {
             protocolVersion: PROTOCOL_VERSION,
             capabilities: { tools: {} },
-            serverInfo: { name: 'canopy-review', version: VERSION },
+            serverInfo: { name: 'birch-review', version: VERSION },
           },
         });
       }

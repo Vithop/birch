@@ -3,7 +3,7 @@
 # commits, feature branches, merges, a tag, dependency changes, core-file edits,
 # vague messages and a revert. Usage: make-sample-repo.sh <dir>
 set -euo pipefail
-DIR="${1:-/tmp/canopy-sample}"
+DIR="${1:-/tmp/birch-sample}"
 rm -rf "$DIR"; mkdir -p "$DIR"; cd "$DIR"
 git init -q -b main
 git config user.name "Dana Human"; git config user.email "dana@example.com"
@@ -25,15 +25,15 @@ EOF
 w src/server/index.js < <(lines server 30)
 git add -A; human -m "chore: scaffold tasker API" -m "Express server skeleton and README."
 
-mkdir -p .canopy
-w .canopy/config.json <<'EOF'
+mkdir -p .birch
+w .birch/config.json <<'EOF'
 { "corePaths": ["src/core/**", "src/server/index.js"] }
 EOF
-w .canopy/goal.md <<'EOF'
+w .birch/goal.md <<'EOF'
 Ship v1 of the task API: create, list, complete and delete tasks with
 persistent storage, user authentication, and full test coverage.
 EOF
-tick; git add -A; human -m "chore: add canopy review config and project goal"
+tick; git add -A; human -m "chore: add birch review config and project goal"
 
 tick; w src/core/tasks.js < <(lines tasks 60); w test/tasks.test.js < <(lines tasktest 40)
 git add -A; agent -m "feat(tasks): add task model with create and list" -m "Introduces the Task entity and an in-memory repository so routes can be built against a stable interface." -m "Co-authored-by: Antigravity <agent@antigravity.google>"

@@ -1,10 +1,10 @@
-// Local HTTP + SSE server for the live Canopy review dashboard.
+// Local HTTP + SSE server for the live Birch review dashboard.
 // Always binds to 127.0.0.1 so repo metadata is never exposed to the LAN.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeRepo, repoInfo, canopyPaths, saveGoal } from './index.mjs';
+import { analyzeRepo, repoInfo, birchPaths, saveGoal } from './index.mjs';
 import { fingerprint } from './git.mjs';
 
 const UI_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui');
@@ -19,7 +19,7 @@ const MIME = {
 
 export function startServer({ repo, port = 0, limit = 400, range = null, pollMs = 2000 } = {}) {
   const info = repoInfo(repo);
-  const paths = canopyPaths(info);
+  const paths = birchPaths(info);
   const watchedFiles = [paths.config, paths.sharedGoal, paths.privateGoal, paths.insights];
 
   let cachedModel = analyzeRepo(info.root, { limit, range });

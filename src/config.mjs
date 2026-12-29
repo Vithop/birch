@@ -1,7 +1,7 @@
-// Per-repo configuration and Canopy state (goal, AI insights).
+// Per-repo configuration and Birch state (goal, AI insights).
 //
-// Shared, committable files live in `<repo>/.canopy/` (config.json, goal.md).
-// Private, never-committed state lives in `<git-dir>/canopy/` so the agent can
+// Shared, committable files live in `<repo>/.birch/` (config.json, goal.md).
+// Private, never-committed state lives in `<git-dir>/birch/` so the agent can
 // never accidentally `git add` it.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,9 +31,9 @@ export const DEFAULT_CONFIG = {
   healthWindow: 40,
 };
 
-export function canopyPaths(info) {
-  const shared = path.join(info.root, '.canopy');
-  const priv = path.join(info.gitDir, 'canopy');
+export function birchPaths(info) {
+  const shared = path.join(info.root, '.birch');
+  const priv = path.join(info.gitDir, 'birch');
   return {
     sharedDir: shared,
     privateDir: priv,
@@ -45,7 +45,7 @@ export function canopyPaths(info) {
 }
 
 export function loadConfig(info) {
-  const p = canopyPaths(info);
+  const p = birchPaths(info);
   let user = {};
   try { user = JSON.parse(fs.readFileSync(p.config, 'utf8')); } catch { /* none */ }
   return {
@@ -58,7 +58,7 @@ export function loadConfig(info) {
 }
 
 export function loadGoal(info) {
-  const p = canopyPaths(info);
+  const p = birchPaths(info);
   for (const [file, scope] of [[p.privateGoal, 'private'], [p.sharedGoal, 'shared']]) {
     try {
       const text = fs.readFileSync(file, 'utf8').trim();
@@ -69,7 +69,7 @@ export function loadGoal(info) {
 }
 
 export function saveGoal(info, text, { shared = false } = {}) {
-  const p = canopyPaths(info);
+  const p = birchPaths(info);
   const file = shared ? p.sharedGoal : p.privateGoal;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text.trim() + '\n');
@@ -77,11 +77,11 @@ export function saveGoal(info, text, { shared = false } = {}) {
 }
 
 export function loadInsights(info) {
-  try { return JSON.parse(fs.readFileSync(canopyPaths(info).insights, 'utf8')); } catch { return null; }
+  try { return JSON.parse(fs.readFileSync(birchPaths(info).insights, 'utf8')); } catch { return null; }
 }
 
 export function saveInsights(info, insights) {
-  const file = canopyPaths(info).insights;
+  const file = birchPaths(info).insights;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const doc = { ...insights, headSha: info.head, generatedAt: new Date().toISOString() };
   fs.writeFileSync(file, JSON.stringify(doc, null, 2));

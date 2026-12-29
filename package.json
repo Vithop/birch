@@ -1,10 +1,10 @@
 {
-  "name": "canopy-review",
+  "name": "birch-review",
   "version": "0.1.0",
   "description": "Review the git tree from above: commit graph, message quality, project direction, hotspots and health for agent-authored commits. Ships as an Antigravity plugin with a zero-dependency MCP server.",
   "type": "module",
   "bin": {
-    "canopy": "bin/canopy.mjs"
+    "birch": "bin/birch.mjs"
   },
   "main": "src/index.mjs",
   "exports": {
@@ -23,8 +23,8 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "sample": "bash scripts/make-sample-repo.sh /tmp/canopy-sample",
-    "demo": "npm run sample && node bin/canopy.mjs serve --repo /tmp/canopy-sample"
+    "sample": "bash scripts/make-sample-repo.sh /tmp/birch-sample",
+    "demo": "npm run sample && node bin/birch.mjs serve --repo /tmp/birch-sample"
   },
   "engines": {
     "node": ">=18"

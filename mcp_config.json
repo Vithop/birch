@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "canopy": {
+    "birch": {
       "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/bin/canopy.mjs",
+        "${PLUGIN_ROOT}/bin/birch.mjs",
         "mcp"
       ]
     }

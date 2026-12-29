@@ -1,7 +1,7 @@
 // Public API: analyzeRepo() builds the full review model consumed by the UI,
 // the MCP server and the CLI.
 import { repoInfo, readRefs, readCommits } from './git.mjs';
-import { loadConfig, loadGoal, loadInsights, canopyPaths } from './config.mjs';
+import { loadConfig, loadGoal, loadInsights, birchPaths } from './config.mjs';
 import { parseConventional, inferType, fileKind, areaOf, detectAgent } from './analyze/classify.mjs';
 import { checkQuality } from './analyze/quality.mjs';
 import { assessRisk } from './analyze/risk.mjs';
@@ -11,7 +11,7 @@ import { computeThemes, computeGoalAlignment } from './analyze/direction.mjs';
 import { layoutGraph } from './graph.mjs';
 
 export { repoInfo } from './git.mjs';
-export { saveGoal, saveInsights, loadGoal, loadInsights, canopyPaths, loadConfig } from './config.mjs';
+export { saveGoal, saveInsights, loadGoal, loadInsights, birchPaths, loadConfig } from './config.mjs';
 
 export const VERSION = '0.1.0';
 
@@ -100,6 +100,6 @@ export function analyzeRepo(repoPath, { limit = 400, range = null } = {}) {
     goal: goalAlignment || (goal ? { goal } : null),
     insights: insights ? { ...insights, stale: insights.headSha !== info.head } : null,
     config: { corePaths: config.corePaths, limits: config.limits, conventionalCommits: config.conventionalCommits, healthWindow: config.healthWindow },
-    paths: canopyPaths(info),
+    paths: birchPaths(info),
   };
 }
