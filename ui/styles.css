@@ -908,6 +908,12 @@ table.data-table tbody tr:hover { background: var(--surface-hover); }
   flex-direction: column;
   gap: 5px;
 }
+.form-field .search-input,
+.form-field .select-input {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+}
 .form-label {
   font-size: 12px;
   font-weight: 600;
