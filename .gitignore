@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+canopy-review.html
+canopy-widget.html
+*.log

@@ -1,0 +1,13 @@
+{
+  "name": "canopy",
+  "description": "Cloud-style git tree review for agent-authored commits: interactive commit graph, message quality, project direction & goal drift, file hotspots, risk/dependency flags, and project health sentiment.",
+  "author": {
+    "name": "Vithop",
+    "url": "https://github.com/Vithop"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Vithop/canopy"
+  },
+  "homepage": "https://github.com/Vithop/canopy"
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "canopy": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bin/canopy.mjs",
+        "mcp"
+      ]
+    }
+  }
+}
