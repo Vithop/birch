@@ -4,8 +4,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeRepo, repoInfo, birchPaths, saveGoal } from './index.mjs';
-import { fingerprint } from './git.mjs';
+import { analyzeRepo, repoInfo, birchPaths, saveGoal, loadInsights, saveInsights } from './index.mjs';
+import { fingerprint, git } from './git.mjs';
 
 const UI_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui');
 
@@ -85,6 +85,43 @@ export function startServer({ repo, port = 0, limit = 400, range = null, pollMs 
         const file = saveGoal(info, text, { shared: Boolean(shared) });
         refresh(true);
         return sendJson(res, 200, { ok: true, path: file });
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/branch') {
+      try {
+        const body = await readBody(req);
+        const { name, from, description, checkout = true } = JSON.parse(body || '{}');
+        const branchName = String(name || '').trim();
+        if (!branchName) return sendJson(res, 400, { error: 'Branch name is required' });
+        if (branchName.startsWith('-')) return sendJson(res, 400, { error: 'Invalid branch name' });
+        const check = git(info.root, ['check-ref-format', '--branch', branchName], { allowFail: true });
+        if (check == null) return sendJson(res, 400, { error: `Invalid branch name: ${branchName}` });
+        const exists = git(info.root, ['rev-parse', '--verify', '-q', `refs/heads/${branchName}`], { allowFail: true });
+        if (exists) return sendJson(res, 409, { error: `Branch "${branchName}" already exists` });
+
+        const base = String(from || '').trim() || cachedModel.meta.defaultBranch || 'HEAD';
+        const baseCheck = git(info.root, ['rev-parse', '--verify', '-q', base], { allowFail: true });
+        if (!baseCheck) return sendJson(res, 400, { error: `Base ref "${base}" not found` });
+
+        if (checkout) {
+          git(info.root, ['checkout', '-b', branchName, base]);
+        } else {
+          git(info.root, ['branch', branchName, base]);
+        }
+
+        const desc = String(description || '').trim();
+        if (desc) {
+          const existing = loadInsights(info) || { verdict: '', summary: '', risks: [], suggestions: [] };
+          const branchSummaries = { ...(existing.branchSummaries || {}) };
+          branchSummaries[branchName] = desc.endsWith('.') ? `${desc} Branch created from ${base} with no commits yet.` : `${desc}. Branch created from ${base} with no commits yet.`;
+          saveInsights(repoInfo(info.root), { ...existing, branchSummaries });
+        }
+
+        refresh(true);
+        return sendJson(res, 201, { ok: true, name: branchName, base, checkedOut: Boolean(checkout) });
       } catch (err) {
         return sendJson(res, 400, { error: err.message });
       }

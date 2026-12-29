@@ -7,6 +7,7 @@
     tab: 'branches',
     filter: 'all',
     branchFilter: 'all',
+    selectedBranch: null,
     storyStep: -1,
     search: '',
     ref: '',
@@ -200,6 +201,62 @@
     window.addEventListener('resize', () => {
       if (state.tab === 'tree' && state.model) requestAnimationFrame(drawGraphSvg);
     });
+
+    const dlg = $('#new-story-dialog');
+    const form = $('#new-story-form');
+    if (dlg && form) {
+      const closeDlg = () => dlg.close();
+      $('#new-story-close')?.addEventListener('click', closeDlg);
+      $('#new-story-cancel')?.addEventListener('click', closeDlg);
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = $('#new-story-error');
+        const submitBtn = $('#new-story-submit');
+        errBox.classList.add('hidden');
+        submitBtn.disabled = true;
+        try {
+          const name = $('#new-story-branch').value.trim();
+          const from = $('#new-story-base').value;
+          const description = $('#new-story-desc').value.trim();
+          const checkout = $('#new-story-checkout').checked;
+          const res = await fetch('/api/branch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, from, description, checkout }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          dlg.close();
+          toast(`Created branch ${data.name}`);
+          await fetchModel();
+          state.selectedBranch = data.name;
+          renderBranches(state.model);
+          state.selectTab('branches');
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  function openNewStoryDialog(m) {
+    const dlg = $('#new-story-dialog');
+    if (!dlg) return;
+    $('#new-story-branch').value = '';
+    $('#new-story-desc').value = '';
+    $('#new-story-error').classList.add('hidden');
+    $('#new-story-checkout').checked = true;
+    const baseSel = $('#new-story-base');
+    const branches = m.branches || [];
+    baseSel.innerHTML = branches.map((b) =>
+      `<option value="${esc(b.name)}" ${b.isDefault ? 'selected' : ''}>${esc(b.name)}${b.isDefault ? ' (default)' : ''}</option>`
+    ).join('') || `<option value="HEAD">HEAD</option>`;
+    dlg.showModal();
+    $('#new-story-branch').focus();
   }
 
   // ---------- main render ----------
@@ -284,6 +341,13 @@
   function renderBranches(m) {
     const root = $('#branches-content');
     const all = m.branches || [];
+
+    if (state.selectedBranch) {
+      const target = all.find((b) => b.name === state.selectedBranch);
+      if (target) return renderBranchDetail(m, target, root);
+      state.selectedBranch = null;
+    }
+
     const activeCount = all.filter((b) => b.status === 'active').length;
     const mergedCount = all.filter((b) => b.status === 'merged').length;
     const defCount = all.filter((b) => b.isDefault).length;
@@ -312,7 +376,7 @@
       <div class="card" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
         <div>
           <strong style="font-size:14px;">Branch overview</strong>
-          <div class="muted" style="font-size:12px;">Each branch includes a 2-sentence summary of what is being developed and how it stands.</div>
+          <div class="muted" style="font-size:12px;">Click any branch to open its commits and details. Each branch includes a 2-sentence summary of what is being developed.</div>
         </div>
         <div class="pill-group" role="group" aria-label="Filter branches">
           <button type="button" class="pill" data-branch-filter="all" aria-pressed="${state.branchFilter === 'all'}">All (${all.length})</button>
@@ -325,7 +389,7 @@
       ${filtered.length ? `
         <div class="branch-list">
           ${filtered.map((b) => `
-            <article class="branch-card status-${esc(b.status)}">
+            <article class="branch-card status-${esc(b.status)}" data-open-branch="${esc(b.name)}" role="button" tabindex="0" aria-label="Open branch ${esc(b.name)}">
               <div class="branch-header">
                 <div class="branch-name-row">
                   <span class="branch-name">${esc(b.name)}</span>
@@ -354,7 +418,7 @@
                 <span class="faint" style="font-size:11.5px;">Latest <span class="mono">${b.short}</span> · ${b.lastDate ? relDate(b.lastDate) : '—'}</span>
                 <div style="display:flex;gap:6px;">
                   <button type="button" class="btn" data-branch-tree="${esc(b.name)}" data-branch-sha="${esc(b.sha)}">View on Tree</button>
-                  <button type="button" class="btn" data-branch-tip="${esc(b.sha)}">Inspect tip</button>
+                  <button type="button" class="btn primary" data-branch-open="${esc(b.name)}">Details →</button>
                 </div>
               </div>
             </article>
@@ -363,14 +427,39 @@
       ` : '<div class="card empty-state">No branches match this filter.</div>'}
     `;
 
+    const openBranch = (name) => {
+      state.selectedBranch = name;
+      renderBranches(m);
+    };
+
     $$('[data-branch-filter]', root).forEach((btn) => {
       btn.addEventListener('click', () => {
         state.branchFilter = btn.dataset.branchFilter;
         renderBranches(m);
       });
     });
+    $$('[data-open-branch]', root).forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        openBranch(card.dataset.openBranch);
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.target !== card) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openBranch(card.dataset.openBranch);
+        }
+      });
+    });
+    $$('[data-branch-open]', root).forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openBranch(btn.dataset.branchOpen);
+      });
+    });
     $$('[data-branch-tree]', root).forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         state.ref = btn.dataset.branchSha;
         const sel = $('#branch-select');
         if (sel) sel.value = state.ref;
@@ -380,12 +469,207 @@
         state.selectTab('tree');
       });
     });
-    $$('[data-branch-tip]', root).forEach((btn) => {
-      btn.addEventListener('click', () => {
+  }
+
+  function renderBranchDetail(m, b, root) {
+    const bySha = new Map(m.commits.map((c) => [c.sha, c]));
+    const branchCommits = (b.commitShas || []).map((sha) => bySha.get(sha)).filter(Boolean);
+    const nonMerge = branchCommits.filter((c) => !c.isMerge);
+
+    // Aggregate touched areas with line churn for this branch.
+    const areaStats = new Map();
+    const fileSet = new Set();
+    const highFlags = [];
+    for (const c of nonMerge) {
+      for (const f of c.files) {
+        fileSet.add(f.path);
+        const cur = areaStats.get(f.area) || { area: f.area, churn: 0, files: new Set(), commits: new Set() };
+        cur.churn += f.added + f.deleted;
+        cur.files.add(f.path);
+        cur.commits.add(c.sha);
+        areaStats.set(f.area, cur);
+      }
+      for (const fl of c.risk.flags) {
+        if (fl.severity === 'high') highFlags.push({ sha: c.short, fullSha: c.sha, kind: fl.kind, message: fl.message });
+      }
+    }
+    const sortedAreas = [...areaStats.values()].sort((a, z) => z.churn - a.churn);
+    const maxChurn = Math.max(1, ...sortedAreas.map((a) => a.churn));
+
+    const statusBadge = b.status === 'default'
+      ? '<span class="chip ref-branch">default</span>'
+      : b.status === 'active'
+        ? '<span class="chip warn">active</span>'
+        : b.status === 'merged'
+          ? '<span class="chip good">merged</span>'
+          : '<span class="chip neutral">even</span>';
+
+    const aheadBehind = b.isDefault
+      ? '<span class="chip neutral">base branch</span>'
+      : b.status === 'merged'
+        ? `<span class="chip good">merged into ${esc(m.meta.defaultBranch || 'main')}</span>`
+        : `<span class="chip neutral mono">+${b.ahead} / −${b.behind} vs ${esc(m.meta.defaultBranch || 'main')}</span>`;
+
+    root.innerHTML = `
+      <div class="card">
+        <div class="branch-detail-header">
+          <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn" id="branch-back-btn">← All branches</button>
+              <span class="branch-name" style="font-size:17px;">${esc(b.name)}</span>
+              ${b.isCurrent ? '<span class="chip ref-head">HEAD</span>' : ''}
+              ${statusBadge}
+              ${aheadBehind}
+              ${b.summarySource === 'ai' ? '<span class="chip agent">AI</span>' : ''}
+            </div>
+            <p class="branch-summary" style="max-width:900px;">${esc(b.summary)}</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn" id="branch-detail-tree">View on Tree</button>
+            <button type="button" class="btn" id="branch-detail-tip">Inspect tip (${esc(b.short)})</button>
+          </div>
+        </div>
+
+        <div class="kpi-strip" style="margin:14px 0 0;">
+          <div class="kpi">
+            <div class="kpi-label">Commits</div>
+            <div class="kpi-value">${b.stats.commits}</div>
+            <div class="kpi-sub">${fileSet.size} unique file${fileSet.size === 1 ? '' : 's'} touched</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Line delta</div>
+            <div class="kpi-value mono" style="font-size:18px;"><span class="churn-add">+${fmtNum(b.stats.added)}</span> <span class="churn-del">−${fmtNum(b.stats.deleted)}</span></div>
+            <div class="kpi-sub">${b.firstDate ? esc(b.firstDate.slice(0, 10)) : '—'} → ${b.lastDate ? esc(b.lastDate.slice(0, 10)) : '—'}</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Message quality</div>
+            <div class="kpi-value" style="color:var(--${b.stats.avgQuality == null ? 'text-muted' : scoreTone(b.stats.avgQuality)})">${b.stats.avgQuality ?? '—'}</div>
+            <div class="kpi-sub">Tone: ${esc(b.sentiment.label)} (${b.sentiment.score >= 0 ? '+' : ''}${b.sentiment.score})</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tests &amp; risk</div>
+            <div class="kpi-value" style="color:${b.stats.flagged ? 'var(--bad)' : 'var(--good)'}">${b.stats.flagged}</div>
+            <div class="kpi-sub">${b.stats.hasTests ? 'Includes tests' : 'No test edits'} · ${b.stats.newDeps} new dep${b.stats.newDeps === 1 ? '' : 's'}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>Areas touched on ${esc(b.name)}</span><span class="faint">${sortedAreas.length}</span></div>
+          ${sortedAreas.length ? `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${sortedAreas.slice(0, 8).map((a) => `
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;gap:8px;">
+                    <span class="mono" style="font-weight:600;">${esc(a.area)}</span>
+                    <span class="faint tabular">${fmtNum(a.churn)} lines · ${a.files.size}f · ${a.commits.size}c</span>
+                  </div>
+                  <div class="meter"><span style="width:${Math.max(4, Math.round((a.churn / maxChurn) * 100))}%;background:var(--accent)"></span></div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="muted" style="font-size:12.5px;">No file changes recorded.</div>'}
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Dependencies &amp; high-risk flags</span></div>
+          ${(b.newDependencies?.length || highFlags.length) ? `
+            ${b.newDependencies?.length ? `
+              <div style="font-size:12px;font-weight:600;margin-bottom:4px;">Dependencies added (${b.newDependencies.length})</div>
+              <ul class="issue-list" style="margin-bottom:10px;">
+                ${b.newDependencies.map((d) => `<li class="issue-item medium"><span class="mono"><strong>${esc(d.name)}</strong>@${esc(d.version)}</span> ${d.dev ? '<span class="chip neutral">dev</span>' : '<span class="chip warn">runtime</span>'}</li>`).join('')}
+              </ul>
+            ` : ''}
+            ${highFlags.length ? `
+              <div style="font-size:12px;font-weight:600;margin-bottom:4px;">High-risk flags (${highFlags.length})</div>
+              <ul class="issue-list">
+                ${highFlags.slice(0, 8).map((fl) => `
+                  <li class="issue-item high" style="cursor:pointer;" data-bd-sha="${esc(fl.fullSha)}">
+                    <span class="mono" style="font-size:11.5px;">${esc(fl.sha)}</span>
+                    <span class="chip bad">${esc(fl.kind)}</span>
+                    <span>${esc(fl.message)}</span>
+                  </li>
+                `).join('')}
+                ${highFlags.length > 8 ? `<li class="faint" style="font-size:11.5px;padding:2px 6px;">+${highFlags.length - 8} more flags across branch commits.</li>` : ''}
+              </ul>
+            ` : ''}
+          ` : '<div class="muted" style="font-size:12.5px;">No new dependencies or high-risk flags on this branch.</div>'}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Commits on ${esc(b.name)}</span>
+          <span class="faint" style="font-size:12px;font-weight:400;">Click any commit to inspect it on the Tree</span>
+        </div>
+        ${branchCommits.length ? `
+          <div class="branch-commit-list">
+            ${branchCommits.map((c) => {
+              const highCount = c.risk.flags.filter((f) => f.severity === 'high').length;
+              const typeTone = c.type === 'fix' || c.type === 'revert' ? 'warn' : c.type === 'feat' ? 'good' : 'neutral';
+              return `
+                <button type="button" class="branch-commit-row" data-bd-sha="${esc(c.sha)}">
+                  <div class="branch-commit-main">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      ${!c.isMerge ? `<span class="chip ${typeTone}">${esc(c.type)}</span>` : '<span class="chip neutral">merge</span>'}
+                      <strong style="font-size:13px;">${esc(c.subject || '(no subject)')}</strong>
+                      ${highCount ? `<span class="chip bad">⚑ ${highCount}</span>` : ''}
+                      ${c.risk.deps.added.length ? `<span class="chip warn">+${c.risk.deps.added.length} dep</span>` : ''}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);">
+                      <span class="mono">${c.short}</span>
+                      <span class="chip ${c.isAgent ? 'agent' : 'human'}">${c.isAgent ? 'Agent' : 'Human'}</span>
+                      <span>${esc(c.author)}</span>
+                      ${c.areas.length ? `<span class="mono faint">${esc(c.areas.slice(0, 3).join(', '))}</span>` : ''}
+                      <span class="faint">${relDate(c.date)}</span>
+                    </div>
+                  </div>
+                  <div class="branch-commit-right">
+                    ${!c.isMerge ? `
+                      <span class="mono tabular" style="font-size:11.5px;"><span class="churn-add">+${c.stats.added}</span> <span class="churn-del">−${c.stats.deleted}</span></span>
+                      <span class="chip ${scoreTone(c.quality.score)}">${c.quality.score}</span>
+                    ` : ''}
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : '<div class="empty-state">No commits found for this branch.</div>'}
+      </div>
+    `;
+
+    $('#branch-back-btn', root).addEventListener('click', () => {
+      state.selectedBranch = null;
+      renderBranches(m);
+    });
+    $('#branch-detail-tree', root).addEventListener('click', () => {
+      state.ref = b.sha;
+      const sel = $('#branch-select');
+      if (sel) sel.value = state.ref;
+      state.selectedSha = b.sha;
+      state.extraFilter = null;
+      renderCommitList();
+      renderDetail();
+      state.selectTab('tree');
+    });
+    $('#branch-detail-tip', root).addEventListener('click', () => {
+      state.ref = '';
+      const sel = $('#branch-select');
+      if (sel) sel.value = '';
+      state.selectedSha = b.sha;
+      state.extraFilter = null;
+      renderCommitList();
+      renderDetail();
+      state.selectTab('tree');
+    });
+    $$('[data-bd-sha]', root).forEach((el) => {
+      el.addEventListener('click', () => {
         state.ref = '';
         const sel = $('#branch-select');
         if (sel) sel.value = '';
-        state.selectedSha = btn.dataset.branchTip;
+        state.extraFilter = null;
+        state.selectedSha = el.dataset.bdSha;
         renderCommitList();
         renderDetail();
         state.selectTab('tree');
@@ -426,13 +710,14 @@
           <h2 class="story-title">${esc(story.title)}</h2>
           <p class="story-subtitle">${esc(story.subtitle)}</p>
         </div>
-        ${chapters.length > 1 ? `
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          ${state.live ? `<button type="button" id="story-new-btn" class="btn primary">+ New story</button>` : `<button type="button" class="btn" disabled title="Available in live mode (birch serve)">+ New story</button>`}
+          ${chapters.length > 1 ? `
             <button type="button" id="story-prev-btn" class="btn">← Prev</button>
-            <button type="button" id="story-next-btn" class="btn primary">Step through →</button>
+            <button type="button" id="story-next-btn" class="btn">Step through →</button>
             ${state.storyStep >= 0 ? `<button type="button" id="story-reset-btn" class="btn">Reset</button>` : ''}
-          </div>
-        ` : ''}
+          ` : ''}
+        </div>
       </div>
 
       ${chapters.length ? `
@@ -474,6 +759,9 @@
       const el = $(`[data-chapter-idx="${idx}"]`, $('#story-content'));
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
+    const newBtn = $('#story-new-btn', root);
+    if (newBtn) newBtn.addEventListener('click', () => openNewStoryDialog(m));
+
     const prevBtn = $('#story-prev-btn', root);
     const nextBtn = $('#story-next-btn', root);
     const resetBtn = $('#story-reset-btn', root);

@@ -630,6 +630,16 @@ table.data-table tbody tr:hover { background: var(--surface-hover); }
   flex-direction: column;
   gap: 11px;
   min-width: 0;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.branch-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow);
+}
+.branch-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .branch-card.status-active { border-left: 3.5px solid var(--accent); }
 .branch-card.status-default { border-left: 3.5px solid var(--human); }
@@ -682,6 +692,52 @@ table.data-table tbody tr:hover { background: var(--surface-hover); }
   margin-top: auto;
   padding-top: 9px;
   border-top: 1px solid var(--border);
+}
+.branch-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.branch-commit-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.branch-commit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  background: var(--surface);
+  text-align: left;
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  color: var(--text);
+  font: inherit;
+}
+.branch-commit-row:last-child { border-bottom: 0; }
+.branch-commit-row:hover { background: var(--surface-hover); }
+.branch-commit-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.branch-commit-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.branch-commit-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .branch-banner {
   padding: 10px 14px;
@@ -804,4 +860,58 @@ table.data-table tbody tr:hover { background: var(--surface-hover); }
   font-size: 12px;
   color: var(--text-muted);
 }
+
+/* Native dialog modal */
+.modal-dialog {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  width: min(480px, calc(100vw - 28px));
+  max-width: 100%;
+}
+.modal-dialog::backdrop {
+  background: rgba(10, 14, 22, 0.55);
+  backdrop-filter: blur(2px);
+}
+.modal-form {
+  display: flex;
+  flex-direction: column;
+}
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 18px;
+}
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
 

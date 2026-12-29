@@ -114,6 +114,40 @@
     </div>
   </main>
 
+  <dialog id="new-story-dialog" class="modal-dialog" aria-labelledby="new-story-title">
+    <form id="new-story-form" class="modal-form" method="dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="new-story-title" style="margin:0;font-size:16px;">Start a new story</h3>
+          <div class="muted" style="font-size:12px;">Create a new branch to begin developing a feature.</div>
+        </div>
+        <button type="button" class="btn" id="new-story-close" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="form-field">
+          <span class="form-label">Branch name</span>
+          <input type="text" id="new-story-branch" class="search-input" placeholder="e.g. feat/notifications" required autocomplete="off">
+        </label>
+        <label class="form-field">
+          <span class="form-label">Base branch</span>
+          <select id="new-story-base" class="select-input"></select>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Feature summary <span class="faint">(optional)</span></span>
+          <textarea id="new-story-desc" class="goal-textarea" placeholder="Briefly describe what this new branch will build…"></textarea>
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-muted);cursor:pointer;">
+          <input type="checkbox" id="new-story-checkout" checked> Switch working tree to the new branch
+        </label>
+        <div id="new-story-error" class="hidden" style="color:var(--bad);font-size:12px;background:var(--bad-soft);padding:7px 10px;border-radius:var(--radius-sm);"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="new-story-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="new-story-submit">Create branch</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="/app.js"></script>

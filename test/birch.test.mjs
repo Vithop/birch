@@ -130,6 +130,27 @@ test('live HTTP server serves UI, model, and goal persistence', async () => {
     const updated = await (await fetch(srv.url + '/api/model')).json();
     assert.equal(updated.goal.goal.scope, 'private');
     assert.ok(updated.goal.goal.text.includes('Ship v2'));
+
+    // New story branch creation
+    const badBr = await fetch(srv.url + '/api/branch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'bad branch name', from: 'main' }),
+    });
+    assert.equal(badBr.status, 400);
+
+    const newBr = await fetch(srv.url + '/api/branch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'feat/notifications', from: 'main', description: 'Adds email and webhook alerts for overdue tasks', checkout: true }),
+    });
+    assert.equal(newBr.status, 201);
+    const afterBr = await (await fetch(srv.url + '/api/model')).json();
+    const created = afterBr.branches.find((b) => b.name === 'feat/notifications');
+    assert.ok(created);
+    assert.equal(afterBr.meta.branch, 'feat/notifications');
+    assert.equal(created.summarySource, 'ai');
+    assert.ok(created.summary.includes('email and webhook alerts'));
   } finally {
     await srv.close();
     fs.rmSync(dir, { recursive: true, force: true });
